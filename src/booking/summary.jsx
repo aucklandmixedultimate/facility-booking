@@ -225,17 +225,21 @@ export function SummaryTab({ bookings, loggedInEmail, onRemoveBookings, facility
   // In per-booking mode cost = approxDuration × the rate for the booking's
   // category (day/evening, decided by majority split). In hourly mode the
   // booking is split at 5:30 pm between day and evening rates.
+  // A shared field slot ([SLOT]) is billed once and split between its teams: this booking's
+  // fraction of it (1 when not shared). Invoices charge the same share (specialLineFor), so the
+  // summary's costs match what each booker is invoiced.
+  const slotShareOf = b => parseSlotLink(b.system_notes)?.share ?? 1;
   function getBookingCost(b) {
     // A manually-set function/room price overrides the hourly calculation entirely.
     const fixed = parseFunctionCost(b.system_notes);
-    if (fixed != null) return fixed;
+    if (fixed != null) return fixed * slotShareOf(b);
     const rates = bRates(b);
     if (isPerBooking) {
       const rate = categoryOf(b) === "evening" ? rates.evening : rates.day;
-      return getApproxDuration(b.email) * rate;
+      return getApproxDuration(b.email) * rate * slotShareOf(b);
     }
     const { day, evening } = splitHours(b);
-    return day * rates.day + evening * rates.evening;
+    return (day * rates.day + evening * rates.evening) * slotShareOf(b);
   }
 
   // Per-email aggregation (over filtered active bookings)
@@ -252,8 +256,8 @@ export function SummaryTab({ bookings, loggedInEmail, onRemoveBookings, facility
     rec.bookings += 1;
     if (categoryOf(b) === "evening") rec.eveBkgs += 1; else rec.dayBkgs += 1;
     if (!isPerBooking) {
-      rec.dayCost  += day * rates.day;
-      rec.eveCost  += evening * rates.evening;
+      rec.dayCost  += day * rates.day * slotShareOf(b);
+      rec.eveCost  += evening * rates.evening * slotShareOf(b);
     }
     rec.cost += getBookingCost(b);
   });
@@ -1228,6 +1232,7 @@ export function SummaryTab({ bookings, loggedInEmail, onRemoveBookings, facility
                                       <td style={{padding:"3px 8px",textAlign:"right",fontWeight:600,color:(netCost+deficit)>0?"#15803d":"#94a3b8"}}
                                           title={(credit<0||deficit>0)?`${fmtCost(cost)}${credit<0?` − credit ${fmtCost(Math.abs(credit))}`:""}${deficit>0?` + deficit ${fmtCost(deficit)}`:""} = ${fmtCost(cost+credit+deficit)}`:undefined}>
                                         {(cost+credit+deficit)>0?fmtCost(cost+credit+deficit):"—"}
+                                        {slotShareOf(b)<1&&<span title={`Shared field: this team pays ${Math.round(slotShareOf(b)*100)}% of ${fmtCost(cost/slotShareOf(b))}`} style={{fontSize:9,color:"#0369a1",marginLeft:3,fontWeight:700}}>({Math.round(slotShareOf(b)*100)}%)</span>}
                                         {credit<0&&<span style={{fontSize:9,color:"#16a34a",marginLeft:3,fontWeight:700}}>(−{fmtCost(Math.abs(credit))})</span>}
                                         {deficit>0&&<span style={{fontSize:9,color:"#b45309",marginLeft:3,fontWeight:700}}>(+{fmtCost(deficit)})</span>}
                                       </td>
