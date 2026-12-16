@@ -308,11 +308,12 @@ function parseCJRTime(t) {
 }
 
 // A GTEC entry with no time on it blocks the field for the day rather than a slot.
-// Treated as 8am–8pm: it previously ended at 4pm, which left the evening looking free
-// even though the field was taken, so evening bookings were neither clashed nor matched
-// against it. 8pm sits inside the calendar grid (which runs to CAL_END, 10pm).
-const CJR_ALLDAY_START = 8, CJR_ALLDAY_END = 20;
-// allDay marks the stand-in so the matcher doesn't report its 8am–8pm as a time difference.
+// Treated as 8am–9pm, the end of the fields' evening use: ending earlier left the evening
+// looking free even though the field was taken, so evening bookings were neither clashed nor
+// matched against it. 9pm sits inside the calendar grid (which runs to CAL_END, 10pm).
+// Blocks imported under an earlier stand-in are stretched to this by the sync.
+export const CJR_ALLDAY_START = 8, CJR_ALLDAY_END = 21;
+// allDay marks the stand-in so the matcher doesn't report its 8am–9pm as a time difference.
 const cjrAllDay = () => ({ start_hour: CJR_ALLDAY_START, duration: CJR_ALLDAY_END - CJR_ALLDAY_START, allDay: true });
 
 // Parse EventDateTime string for start_hour and duration
