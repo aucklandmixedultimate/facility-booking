@@ -15,7 +15,7 @@ import { DayTimelinePopup, MonthCalendar, WeekCalendar } from "./booking/calenda
 import { BookingDetail, BookingForm, CartModal, DeleteCartModal } from "./booking/forms.jsx";
 import { ST } from "./statuses.js";
 import { APPS, appHref } from "./appnav.js";
-import { spansOverlap } from "./timeMath.js";
+import { spansOverlap, toMinutes } from "./timeMath.js";
 
 // Tabs loaded on first use, so the calendars open without downloading Summary, Billing,
 // Admin, Allocation or About.
@@ -817,7 +817,16 @@ export default function App() {
             b.purpose === purpose &&
             b.email === "admin"
           );
-          if (dup) { skipped++; continue; }
+          if (dup) {
+            // Same GTEC entry already imported, but its length changed (GTEC edited the end
+            // time, or a no-time entry imported under an older all-day stand-in): stretch it.
+            if (toMinutes(dup.duration || 0) !== toMinutes(duration)) {
+              await sb.update("bookings", dup.id, { duration, updated_at: new Date().toISOString() });
+              logActivity("cpsa_admin_booking_update", { id: dup.id, date, facility_id, start_hour, from: dup.duration, duration, purpose });
+              added++;
+            } else skipped++;
+            continue;
+          }
           const newBk = {
             id: newId(),
             facility_id,
